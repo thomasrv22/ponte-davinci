@@ -1,0 +1,14 @@
+.env*
+*.pem
+*.p12
+token*.json
+credentials*.json
+.venv/
+node_modules/
+.wrangler/
+render/
+saida/
+*.log
+.DS_Store
+__pycache__/
+.pytest_cache/
