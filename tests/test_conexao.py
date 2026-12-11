@@ -40,7 +40,23 @@ def test_resolve_fechado(tmp_path):
     falso = SimpleNamespace(scriptapp=lambda nome: None)
     with pytest.raises(PonteErro) as e:
         conexao.conectar(apps=tmp_path, carregar=lambda so: falso)
-    assert str(e.value) == "Abra o DaVinci Resolve e tente de novo"
+    assert str(e.value).startswith("Abra o DaVinci Resolve e tente de novo")
+    assert "External scripting" in str(e.value) and "Local" in str(e.value)
+
+
+def test_resolve_gratuito(tmp_path):
+    _app(tmp_path, "DaVinci Resolve.app", "com.blackmagic-design.DaVinciResolve")
+    falso = SimpleNamespace(scriptapp=lambda nome: None)
+    with pytest.raises(PonteErro, match="gratuito"):
+        conexao.conectar(apps=tmp_path, carregar=lambda so: falso)
+
+
+def test_fusionscript_nao_carrega(tmp_path):
+    _app(tmp_path, "DaVinci Resolve Studio.app", "com.blackmagic-design.DaVinciResolve")
+    def quebra(so):
+        raise ImportError("arquitetura errada")
+    with pytest.raises(PonteErro, match="arquitetura errada"):
+        conexao.conectar(apps=tmp_path, carregar=quebra)
 
 
 def test_conecta(tmp_path):

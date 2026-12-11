@@ -22,9 +22,9 @@ def _projeto(resolve):
 def em_rede(pasta: Path) -> bool:
     """True se a pasta está num disco de rede (SMB, AFP, NFS)."""
     try:
-        saida = subprocess.run(["df", "-P", str(pasta)], capture_output=True, text=True).stdout.splitlines()
+        saida = subprocess.run(["df", "-P", str(pasta)], capture_output=True, text=True, timeout=5).stdout.splitlines()
         origem = saida[-1].split()[0] if len(saida) > 1 else ""
-    except (OSError, IndexError):
+    except (OSError, IndexError, subprocess.TimeoutExpired):
         return False
     return origem.startswith("//") or ":" in origem
 
@@ -50,15 +50,37 @@ def timeline_da_pasta(resolve, pasta: Path, nome: str, rede: Callable[[Path], bo
     return tl
 
 
+def quadro_para_tc(quadro: int, fps: str, drop_frame: bool) -> str:
+    """Número absoluto do quadro → timecode (com drop-frame em 29,97 e 59,94)."""
+    taxa = float(str(fps).split()[0])
+    inteiro = int(round(taxa))
+    sep = ":"
+    if drop_frame and inteiro in (30, 60):
+        sep = ";"
+        pula = inteiro // 15
+        por_10min = int(round(taxa * 600))
+        por_min = inteiro * 60 - pula
+        d, m = divmod(quadro, por_10min)
+        quadro += pula * 9 * d + (pula * ((m - pula) // por_min) if m > pula else 0)
+    f = quadro % inteiro
+    s = quadro // inteiro
+    return f"{s // 3600:02d}:{s // 60 % 60:02d}:{s % 60:02d}{sep}{f:02d}"
+
+
 def exportar_quadro(resolve, item, destino: Path) -> Path:
     """Exporta o quadro atual (ou o início de `item`) como imagem."""
     projeto = _projeto(resolve)
     if item is not None:
         tl = projeto.GetCurrentTimeline()
-        fps = float(tl.GetSetting("timelineFrameRate") or 24)
-        quadro = int(item.GetStart())
-        s, f = divmod(quadro, int(round(fps)))
-        tl.SetCurrentTimecode(f"{s // 3600:02d}:{s // 60 % 60:02d}:{s % 60:02d}:{f:02d}")
+        if not tl:
+            raise PonteErro("Nenhuma timeline aberta no Resolve. Abra a timeline do clipe e tente de novo.")
+        try:
+            tc = quadro_para_tc(int(item.GetStart()), tl.GetSetting("timelineFrameRate") or "24",
+                                tl.GetSetting("timelineDropFrameTimecode") == "1")
+        except ValueError:
+            raise PonteErro("Não entendi a taxa de quadros da timeline.")
+        if not tl.SetCurrentTimecode(tc):
+            raise PonteErro(f"O Resolve não foi para o quadro {tc}. Abra a página Edit ou Color e tente de novo.")
     destino = Path(destino).expanduser()
     destino.parent.mkdir(parents=True, exist_ok=True)
     if not projeto.ExportCurrentFrameAsStill(str(destino)) or not destino.exists():

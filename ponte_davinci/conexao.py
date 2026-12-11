@@ -49,8 +49,13 @@ def conectar(apps: Path = Path("/Applications"), carregar: Callable = _carregar)
         raise PonteErro(f"Não encontrei o DaVinci Resolve em {apps}. Instale o Resolve (Studio, do site ou da App Store).")
     try:
         resolve = carregar(app / FUSIONSCRIPT).scriptapp("Resolve")
-    except (ImportError, OSError):
-        resolve = None
+    except (ImportError, OSError) as e:
+        raise PonteErro(f"Não consegui carregar a biblioteca de script do Resolve ({e}). "
+                        "Use o Python do macOS (python3) num Mac Apple Silicon.")
     if not resolve:
-        raise PonteErro("Abra o DaVinci Resolve e tente de novo")
+        if edicao(app).startswith("free"):
+            raise PonteErro("O DaVinci Resolve gratuito não aceita script de fora. Use o Studio, ou rode pelo "
+                            "console interno do Resolve (Workspace → Console → Py3; veja o README).")
+        raise PonteErro("Abra o DaVinci Resolve e tente de novo. Se ele já está aberto, confira em "
+                        "Preferences → System → General → External scripting using: Local.")
     return resolve

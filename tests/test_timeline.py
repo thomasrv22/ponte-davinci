@@ -76,3 +76,59 @@ def test_exportar_quadro(tmp_path):
     assert timeline.exportar_quadro(Resolve(ProjetoQuadro(True)), None, destino) == destino
     with pytest.raises(PonteErro):
         timeline.exportar_quadro(Resolve(ProjetoQuadro(False)), None, tmp_path / "z.png")
+
+
+class TL:
+    def __init__(self, fps, df, aceita=True):
+        self.fps, self.df, self.aceita, self.tc = fps, df, aceita, None
+
+    def GetSetting(self, k):
+        return {"timelineFrameRate": self.fps, "timelineDropFrameTimecode": "1" if self.df else "0"}[k]
+
+    def SetCurrentTimecode(self, tc):
+        self.tc = tc
+        return self.aceita
+
+
+class ProjetoTL(ProjetoQuadro):
+    def __init__(self, tl):
+        super().__init__(True)
+        self.tl = tl
+
+    def GetCurrentTimeline(self):
+        return self.tl
+
+
+class ItemTL:
+    def __init__(self, inicio):
+        self.inicio = inicio
+
+    def GetStart(self):
+        return self.inicio
+
+
+@pytest.mark.parametrize("fps,df,quadro,esperado", [
+    ("24", False, 86400, "01:00:00:00"),
+    ("29.97", True, 107892, "01:00:00;00"),
+    ("29.97", True, 1800, "00:01:00;02"),
+    ("59.94", True, 215784, "01:00:00;00"),
+    ("25", False, 90025, "01:00:01:00"),
+])
+def test_timecode(fps, df, quadro, esperado):
+    assert timeline.quadro_para_tc(quadro, fps, df) == esperado
+
+
+def test_exportar_item_usa_timecode(tmp_path):
+    tl = TL("29.97", True)
+    timeline.exportar_quadro(Resolve(ProjetoTL(tl)), ItemTL(107892), tmp_path / "q.png")
+    assert tl.tc == "01:00:00;00"
+
+
+def test_exportar_item_sem_timeline(tmp_path):
+    with pytest.raises(PonteErro, match="timeline"):
+        timeline.exportar_quadro(Resolve(ProjetoTL(None)), ItemTL(0), tmp_path / "q.png")
+
+
+def test_exportar_timecode_recusado(tmp_path):
+    with pytest.raises(PonteErro, match="quadro"):
+        timeline.exportar_quadro(Resolve(ProjetoTL(TL("24", False, aceita=False))), ItemTL(86400), tmp_path / "q.png")
