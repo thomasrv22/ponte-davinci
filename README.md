@@ -18,7 +18,7 @@ português quando algo dá errado.
 ## Instalar
 
 ```bash
-git clone https://github.com/<conta>/ponte-davinci.git ~/ponte-davinci
+git clone https://github.com/thomasrv22/ponte-davinci.git ~/ponte-davinci
 mkdir -p ~/.claude/skills/ponte-davinci && cp ~/ponte-davinci/SKILL.md ~/.claude/skills/ponte-davinci/
 ```
 
